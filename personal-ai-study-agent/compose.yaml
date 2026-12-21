@@ -1,0 +1,68 @@
+name: personal-study-agent
+
+services:
+  database:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_USER: study_admin
+      POSTGRES_DB: study_agent
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin_password
+    secrets:
+      - postgres_admin_password
+      - study_database_password
+    volumes:
+      - database_data:/var/lib/postgresql/data
+      - ./deployment/init-database.sh:/docker-entrypoint-initdb.d/10-study-role.sh:ro
+    networks:
+      - database_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U study_admin -d study_agent"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  study:
+    platform: linux/amd64
+    build: .
+    init: true
+    environment:
+      STUDY_DATABASE_URL: postgresql://study_agent@database:5432/study_agent
+      STUDY_DB_PASSWORD_FILE: /run/secrets/study_database_password
+      STUDY_REQUIRE_LOGIN: "1"
+      TZ: Asia/Kolkata
+    secrets:
+      - study_database_password
+    depends_on:
+      database:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - type: bind
+        source: ../study-agent-local-runtime/models
+        target: /opt/study-agent-local-runtime/models
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - database_network
+      - browser_network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=2).close()"]
+      start_period: 60s
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+networks:
+  database_network:
+    internal: true
+  browser_network:
+
+volumes:
+  database_data:
+
+secrets:
+  postgres_admin_password:
+    environment: STUDY_DEPLOY_ADMIN_PASSWORD
+  study_database_password:
+    environment: STUDY_DEPLOY_APP_PASSWORD
