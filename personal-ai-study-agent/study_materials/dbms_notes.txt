@@ -1,0 +1,6 @@
+DBMS revision notes
+Normalization organizes data into tables to reduce redundancy.
+First normal form keeps each value in a field atomic.
+Second normal form removes partial dependencies on part of a candidate key.
+Third normal form addresses certain transitive dependencies.
+Example: store department details in a Department table rather than repeating them for each student.

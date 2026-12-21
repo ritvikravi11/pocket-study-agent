@@ -1,0 +1,34 @@
+{
+  "questions": [
+    {
+      "kind": "multiple_choice",
+      "topic": "Keys",
+      "prompt": "Which key identifies a row in a table?",
+      "options": ["Foreign key", "Primary key", "A timestamp", "A table name"],
+      "correct_index": 1,
+      "explanation": "A primary key identifies a row in its own table.",
+      "passage_id": 1,
+      "quote": "A primary key identifies a row in a table."
+    },
+    {
+      "kind": "true_false",
+      "topic": "Normalization",
+      "prompt": "Third normal form addresses certain transitive dependencies.",
+      "options": ["True", "False"],
+      "correct_index": 0,
+      "explanation": "The notes describe certain transitive dependencies as the issue addressed by third normal form.",
+      "passage_id": 2,
+      "quote": "Third normal form addresses certain transitive dependencies."
+    },
+    {
+      "kind": "multiple_choice",
+      "topic": "Transactions",
+      "prompt": "In the notes' example, what happens when one step of a bank transfer fails?",
+      "options": ["The transfer is committed", "The failed step is ignored", "The transfer is rolled back", "Only the deposit is saved"],
+      "correct_index": 2,
+      "explanation": "Atomicity requires the transfer's operations to succeed or fail together.",
+      "passage_id": 3,
+      "quote": "if one step of a bank transfer fails, the transfer is rolled back."
+    }
+  ]
+}

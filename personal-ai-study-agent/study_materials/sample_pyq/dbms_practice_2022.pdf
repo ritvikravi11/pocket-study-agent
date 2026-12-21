@@ -1,0 +1,46 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 570 >>
+stream
+0.10 0.24 0.35 rg
+BT /F2 25 Tf 56 710 Td (PYQ practice paper | DBMS | 2022) Tj ET
+0.08 0.55 0.54 RG 1.6 w 56 690 m 556 690 l S
+0.17 0.22 0.26 rg
+BT /F1 11 Tf 56 658 Td (Original sample questions for testing the analysis feature.) Tj ET
+BT /F1 12 Tf 56 616 Td (Q1. Explain third normal form. [5 marks]) Tj ET
+BT /F1 12 Tf 56 585 Td (Q2. Describe transaction atomicity. [5 marks]) Tj ET
+BT /F1 12 Tf 56 554 Td (Q3. What is an index in a database? [3 marks]) Tj ET
+BT /F1 12 Tf 56 523 Td (Q4. Define a primary key. [2 marks]) Tj ET
+BT /F1 10 Tf 56 52 Td (Page 1 of 1) Tj ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000266 00000 n 
+0000000402 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1023
+%%EOF

@@ -1,0 +1,55 @@
+{
+  "question": "What is a primary key, and can it use more than one column?",
+  "web_response": {
+    "status": "completed",
+    "output": [
+      {
+        "type": "web_search_call",
+        "status": "completed",
+        "action": {
+          "type": "search"
+        }
+      },
+      {
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "PostgreSQL uses a primary key to identify each row uniquely. It can span several columns, and the key values cannot be null.\nSQL Server also allows one or more columns to act together as the primary key.",
+            "annotations": [
+              {
+                "type": "url_citation",
+                "start_index": 0,
+                "end_index": 124,
+                "title": "PostgreSQL documentation, Primary Keys",
+                "url": "https://www.postgresql.org/docs/18/ddl-constraints.html#DDL-CONSTRAINTS-PRIMARY-KEYS"
+              },
+              {
+                "type": "url_citation",
+                "start_index": 125,
+                "end_index": 203,
+                "title": "Microsoft Learn, Primary and foreign key constraints",
+                "url": "https://learn.microsoft.com/en-us/sql/relational-databases/tables/primary-and-foreign-key-constraints#primary-key-constraints"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "comparison": {
+    "has_evidence": true,
+    "answer": "The practice notes and the documentation agree that a primary key identifies a row. The documentation adds that several columns can form one key together. The cited note sentence gives the basic purpose.",
+    "citations": [
+      {
+        "passage_id": 1,
+        "quote": "A primary key identifies a row in a table."
+      }
+    ],
+    "web_source_numbers": [
+      1,
+      2
+    ]
+  }
+}

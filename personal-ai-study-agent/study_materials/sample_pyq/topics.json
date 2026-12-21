@@ -1,0 +1,6 @@
+{
+  "Normalization": ["normalization", "normal form", "3NF", "functional dependencies"],
+  "Transactions": ["transaction", "transactions", "atomicity", "rollback", "deadlock"],
+  "Indexing": ["index", "indexes", "indexing", "B-tree"],
+  "Keys": ["primary key", "foreign key", "candidate key"]
+}

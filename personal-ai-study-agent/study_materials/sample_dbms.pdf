@@ -1,0 +1,76 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 465 >>
+stream
+0.12 0.27 0.38 rg
+BT /F1 11 Tf 56 731 Td (PERSONAL AI STUDY AGENT  |  PRACTICE PDF) Tj ET
+BT /F1 25 Tf 56 679 Td (Keys and constraints) Tj ET
+0.1 0.1 0.1 rg
+BT /F1 12 Tf 56 638 Td (A primary key identifies a row in a table.) Tj ET
+BT /F1 12 Tf 56 613 Td (A foreign key refers to a key in a related table.) Tj ET
+BT /F1 12 Tf 56 588 Td (Example: an Enrollment row refers to a Student by student_id.) Tj ET
+BT /F1 10 Tf 56 60 Td (DBMS practice notes  |  Page 1) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 486 >>
+stream
+0.12 0.27 0.38 rg
+BT /F1 11 Tf 56 731 Td (PERSONAL AI STUDY AGENT  |  PRACTICE PDF) Tj ET
+BT /F1 25 Tf 56 679 Td (Normalization) Tj ET
+0.1 0.1 0.1 rg
+BT /F1 12 Tf 56 638 Td (Normalization organizes tables to reduce redundant data.) Tj ET
+BT /F1 12 Tf 56 613 Td (Third normal form addresses certain transitive dependencies.) Tj ET
+BT /F1 12 Tf 56 588 Td (Example: keep department details in a separate Department table.) Tj ET
+BT /F1 10 Tf 56 60 Td (DBMS practice notes  |  Page 2) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 514 >>
+stream
+0.12 0.27 0.38 rg
+BT /F1 11 Tf 56 731 Td (PERSONAL AI STUDY AGENT  |  PRACTICE PDF) Tj ET
+BT /F1 25 Tf 56 679 Td (Transactions) Tj ET
+0.1 0.1 0.1 rg
+BT /F1 12 Tf 56 638 Td (Atomicity means the operations in a transaction succeed or fail together.) Tj ET
+BT /F1 12 Tf 56 613 Td (Example: if one step of a bank transfer fails, the transfer is rolled back.) Tj ET
+BT /F1 12 Tf 56 588 Td (A committed transaction makes its successful changes durable.) Tj ET
+BT /F1 10 Tf 56 60 Td (DBMS practice notes  |  Page 3) Tj ET
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000133 00000 n 
+0000000203 00000 n 
+0000000329 00000 n 
+0000000845 00000 n 
+0000000971 00000 n 
+0000001508 00000 n 
+0000001634 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+2199
+%%EOF
