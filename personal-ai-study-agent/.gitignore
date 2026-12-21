@@ -1,0 +1,23 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+.study-deployment.json
+
+# Logs and runtime files
+*.log
+*.db
+*.sqlite
+*.sqlite3
+
+# Downloaded local models and runtime
+study-agent-local-runtime/
+
+# Python cache
+.pytest_cache/
+.mypy_cache/
+
+# IDE files
+.idea/
+.vscode/

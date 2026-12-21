@@ -1,0 +1,16 @@
+*
+!*.py
+!requirements.txt
+!schema.sql
+!.streamlit/
+!.streamlit/config.toml
+!study_materials/
+!study_materials/dbms_notes.txt
+!study_materials/dbms_quiz_demo.json
+!study_materials/dbms_research_demo.json
+!study_materials/sample_dbms.pdf
+!study_materials/sample_pyq/
+!study_materials/sample_pyq/dbms_practice_2022.pdf
+!study_materials/sample_pyq/dbms_practice_2023.pdf
+!study_materials/sample_pyq/dbms_practice_2024.pdf
+!study_materials/sample_pyq/topics.json
