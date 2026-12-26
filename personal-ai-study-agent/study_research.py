@@ -94,6 +94,8 @@ def usable_url(value):
 def parse_web_answer(response):
     if response.get("status") != "completed":
         raise ResearchError("Web research did not finish. Try a narrower question.")
+    if "groq_search_message" in response:
+        return parse_groq_web_answer(response["groq_search_message"])
     output = response.get("output", [])
     if not any(item["type"] == "web_search_call" and item.get("status") == "completed" for item in output):
         raise ResearchError("The API returned no completed web search.")
@@ -136,6 +138,27 @@ def parse_web_answer(response):
     if not sources:
         raise ResearchError("The web search returned no usable citations. Try a more specific question.")
     return WebAnswer(tuple(paragraphs), tuple(sources))
+
+
+def parse_groq_web_answer(message):
+    text = message.get("content")
+    if not isinstance(text, str) or not text.strip():
+        raise ResearchError("Groq returned no web research answer.")
+
+    sources = {}
+    for tool in message.get("executed_tools") or []:
+        results = (tool.get("browser_results") or []) + ((tool.get("search_results") or {}).get("results") or [])
+        for result in results:
+            url = result.get("url")
+            if usable_url(url) and url not in sources:
+                title = result.get("title")
+                title = " ".join(clean_web_text(title).split()) if isinstance(title, str) else ""
+                sources[url] = WebSource(title or urlsplit(url).hostname, url)
+    if not sources:
+        raise ResearchError("Groq returned no usable source URLs in its browser search results.")
+    # URLs come only from provider tool metadata. Display them as sources rather
+    # than guessing which sentence is backed by which result.
+    return WebAnswer((WebParagraph(text, ()),), tuple(sources.values()))
 
 
 def research_web(question, api_key, model):

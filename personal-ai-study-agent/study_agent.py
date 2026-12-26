@@ -5,7 +5,8 @@ import os
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 
-from local_model import CHAT_MODEL, LocalModelError, local_mode
+from groq_api import GroqError, groq_mode, groq_model
+from local_model import CHAT_MODEL, LocalModelError, hybrid_mode, local_mode
 from openai_api import get_answer_text, request_json
 from pdf_study import Document, PdfStudyError, answer_from_pdf, keyword_search, load_pdf
 from pyq_analysis import PyqReport, analyze_papers, print_evidence, print_report
@@ -35,9 +36,8 @@ from study_tools import TOOL_DEFINITIONS, TOOL_HANDLERS, run_tool
 from study_workflow import WORKFLOW_COMMANDS, WorkflowError, WorkflowServices, choose_route, run_workflow
 
 
-DEFAULT_MODEL = "gpt-6.1-terra"
 MAX_TOOL_CALLS = 4
-API_KEY_HINT = "Set OPENAI_API_KEY in this PowerShell window to use the AI tutor. See the README."
+API_KEY_HINT = "Set GROQ_API_KEY in this PowerShell window to use cloud AI. See the README."
 TUTOR_INSTRUCTIONS = (
     "You are a study tutor for an undergraduate engineering student. "
     "Explain the answer in plain language and include one short example when useful. "
@@ -59,7 +59,7 @@ class StudySession:
     quiz_results: list[tuple[str, bool]] = field(default_factory=list)
 
 
-def ask_openai(messages, api_key, model, allow_tools, study_context=None):
+def ask_model(messages, api_key, model, allow_tools, study_context=None):
     instructions = TUTOR_INSTRUCTIONS
     if study_context:
         instructions += (
@@ -75,7 +75,6 @@ def ask_openai(messages, api_key, model, allow_tools, study_context=None):
         "instructions": instructions,
         "input": messages,
         "reasoning": {"effort": "low"},
-        "include": ["reasoning.encrypted_content"],
         "tools": TOOL_DEFINITIONS,
         "tool_choice": "auto" if allow_tools else "none",
         "parallel_tool_calls": False,
@@ -93,7 +92,7 @@ def complete_turn(messages, api_key, model, study_context=None, report_tool=prin
 
     while True:
         allow_tools = calls_left > 0
-        response = ask_openai(messages, api_key, model, allow_tools, study_context)
+        response = ask_model(messages, api_key, model, allow_tools, study_context)
         usage = response.get("usage")
         if usage:
             input_tokens += usage["input_tokens"]
@@ -451,39 +450,34 @@ def chat(api_key, model, database=None):
                 continue
 
             run_tutor_turn(question, session, api_key, model, database)
-        except (PdfStudyError, StudyDatabaseError, PlannerError, ResearchError, WorkflowError, LocalModelError) as error:
+        except (PdfStudyError, StudyDatabaseError, PlannerError, ResearchError, WorkflowError, LocalModelError, GroqError) as error:
             print(error)
             continue
         except HTTPError as error:
-            if local_mode():
-                print(f"The local model could not complete the request (HTTP {error.code}). See the model server logs.")
-                continue
-            error_messages = {
-                401: "OpenAI rejected the API key. Check the key in this PowerShell session.",
-                403: "The API project does not have permission for this request.",
-                404: "The API resource could not be found. Check your API project's model access.",
-                429: "The API reported a limit. Check your API credits and request limits.",
-            }
-            fallback = f"OpenAI could not complete the request (HTTP {error.code})."
-            print(error_messages.get(error.code, fallback))
+            print(f"The local model could not complete the request (HTTP {error.code}). See the model server logs.")
             continue
         except (URLError, TimeoutError):
-            if local_mode():
-                print("The local model stopped responding. Restart the app with run_local.py.")
-            else:
-                print("The program could not reach OpenAI. Check your connection and try again.")
+            print("The local model stopped responding. Restart the app with run_local.py.")
             continue
         except (json.JSONDecodeError, UnicodeDecodeError):
             print("The API response was unreadable. Try again in a moment.")
             continue
 
 def main():
-    api_key = os.getenv("OPENAI_API_KEY", "").strip()
-    model = os.getenv("OPENAI_MODEL", "").strip() or DEFAULT_MODEL
     if local_mode():
         api_key = ""
         model = CHAT_MODEL
         print(f"Local AI mode ({model}).")
+    elif groq_mode():
+        api_key = os.getenv("GROQ_API_KEY", "").strip()
+        model = groq_model()
+        if api_key:
+            print(f"Groq AI mode ({model}).")
+            if hybrid_mode():
+                print("PDF search runs locally with MiniLM.")
+    else:
+        print("Set STUDY_AI_PROVIDER to groq, hybrid, or local.")
+        return 1
     database = None
     url = os.getenv("STUDY_DATABASE_URL", "").strip()
     if url:
