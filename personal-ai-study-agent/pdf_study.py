@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 import re
 
-from groq_api import GROQ_EMBEDDING_MODEL, groq_mode, probe_groq_embeddings
+from groq_api import GROQ_NOMIC_MODELS, groq_mode, verify_groq_embeddings
 from local_model import EMBEDDING_DIMENSIONS
 from openai_api import get_answer_text, request_json
 
@@ -189,11 +189,12 @@ def embed(texts, api_key, model, dimensions, *, query=False):
 
 def semantic_search(document, question, api_key):
     cloud = groq_mode()
-    model = GROQ_EMBEDDING_MODEL if cloud else "all-minilm"
-    dimensions = document.vector_dimensions if document.vector_model == model else None
+    models = GROQ_NOMIC_MODELS if cloud else ("all-minilm",)
+    model = document.vector_model
+    dimensions = document.vector_dimensions if model in models else None
     if document.vectors is None or dimensions is None:
         # Confirm account access on synthetic text before sending document passages.
-        dimensions = probe_groq_embeddings() if cloud else EMBEDDING_DIMENSIONS
+        model, dimensions = verify_groq_embeddings() if cloud else ("all-minilm", EMBEDDING_DIMENSIONS)
         vectors = []
         for start in range(0, len(document.passages), EMBEDDING_BATCH_SIZE):
             batch = document.passages[start:start + EMBEDDING_BATCH_SIZE]

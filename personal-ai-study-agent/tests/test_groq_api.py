@@ -123,6 +123,29 @@ class GroqTests(unittest.TestCase):
         self.assertEqual(send.call_args_list[2].args[1]["input"], ["search_query: What is a key?"])
         self.assertEqual(send.call_count, 4)
 
+    def test_pdf_uses_verified_nomic_alias_after_first_model_404(self):
+        passage = Passage(1, 1, "A primary key identifies a row.")
+        document = Document("notes.pdf", [passage])
+        pair = {"data": [{"index": 0, "embedding": [2, 1]}, {"index": 1, "embedding": [1, 2]}]}
+        single = {"data": [{"index": 0, "embedding": [2, 1]}]}
+        with patch("groq_api.post_groq", side_effect=[
+            GroqError("Model unavailable", status_code=404), pair, single, single, single,
+        ]) as send:
+            self.assertEqual(semantic_search(document, "What is a key?", ""), [passage])
+            self.assertEqual(semantic_search(document, "Identify a row.", ""), [passage])
+        self.assertEqual(document.vector_model, "nomic-embed-text-v1.5")
+        self.assertEqual([call.args[1]["model"] for call in send.call_args_list],
+                         ["nomic-embed-text-v1_5"] + ["nomic-embed-text-v1.5"] * 4)
+
+    def test_both_model_404s_leave_pdf_content_unsent(self):
+        document = Document("notes.pdf", [Passage(1, 1, "Private notes")])
+        with patch("groq_api.post_groq", side_effect=GroqError("Not found", status_code=404)) as send:
+            with self.assertRaisesRegex(GroqError, "both documented Nomic model IDs"):
+                semantic_search(document, "Study question", "")
+        self.assertEqual(send.call_count, 2)
+        self.assertNotIn("Private notes", repr(send.call_args_list))
+        self.assertIsNone(document.vectors)
+
     def test_research_uses_a_groq_browser_tool_and_provider_urls(self):
         source = {"title": "Database manual", "url": "https://example.org/db"}
         response = completion({"content": "A key identifies a row. https://example.org/unsupported",

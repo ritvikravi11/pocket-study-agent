@@ -8,11 +8,16 @@ from local_model import LocalModelError, chat_messages, chat_result
 
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 GROQ_EMBEDDING_MODEL = "nomic-embed-text-v1_5"
+GROQ_NOMIC_MODELS = (GROQ_EMBEDDING_MODEL, "nomic-embed-text-v1.5")
 BASE_URL = "https://api.groq.com/openai/v1"
 
 
 class GroqError(Exception):
     """A safe error message for Groq configuration or requests."""
+
+    def __init__(self, message, *, status_code=None):
+        super().__init__(message)
+        self.status_code = status_code
 
 
 def groq_mode():
@@ -49,6 +54,12 @@ def post_groq(endpoint, payload, timeout):
             ) from None
         if status == 401:
             raise GroqError("Groq did not accept GROQ_API_KEY (HTTP 401). Check the key in this shell.") from None
+        if status == 404 and endpoint == "embeddings":
+            response = error.body
+            if isinstance(response, dict) and response.get("code") in ("model_not_found", "model_decommissioned"):
+                raise GroqError("Groq could not find this Nomic model for the current project (HTTP 404).",
+                                status_code=status) from None
+            raise GroqError("Groq returned HTTP 404 for the embeddings request.", status_code=status) from None
         raise GroqError(f"Groq could not complete the request (HTTP {status}).") from None
     except APIConnectionError:
         raise GroqError("The Groq API could not be reached. Try again shortly.") from None
@@ -58,7 +69,7 @@ def request_groq(endpoint, payload, timeout=30):
     if endpoint == "embeddings":
         prefix = "search_query" if payload.get("query") else "search_document"
         return post_groq("embeddings", {
-            "model": GROQ_EMBEDDING_MODEL,
+            "model": payload["model"],
             "input": [f"{prefix}: {text}" for text in payload["input"]],
             "encoding_format": "float",
         }, timeout)
@@ -107,10 +118,9 @@ def request_groq(endpoint, payload, timeout=30):
         raise GroqError("Groq returned an unreadable completion.") from None
 
 
-def probe_groq_embeddings(timeout=30):
-    """Check account access and vector size using synthetic text only."""
+def nomic_dimensions(model, timeout):
     reply = post_groq("embeddings", {
-        "model": GROQ_EMBEDDING_MODEL,
+        "model": model,
         "input": ["search_document: A primary key identifies a row.", "search_query: What identifies a row?"],
         "encoding_format": "float",
     }, timeout)
@@ -126,3 +136,42 @@ def probe_groq_embeddings(timeout=30):
         return dimension
     except (KeyError, TypeError, IndexError, ValueError, OverflowError):
         raise GroqError("Groq returned invalid Nomic embeddings.") from None
+
+
+def verify_groq_embeddings(timeout=30):
+    """Return the model ID and vector size after a synthetic account check."""
+    for model in GROQ_NOMIC_MODELS:
+        try:
+            return model, nomic_dimensions(model, timeout)
+        except GroqError as error:
+            if error.status_code != 404:
+                raise
+    raise GroqError(
+        "Groq returned HTTP 404 for both documented Nomic model IDs. "
+        "Check embeddings availability for this Groq project."
+    )
+
+
+def probe_groq_embeddings(timeout=30):
+    return verify_groq_embeddings(timeout)[1]
+
+
+if __name__ == "__main__":
+    failed = False
+    try:
+        post_groq("chat/completions", {
+            "model": groq_model(),
+            "messages": [{"role": "user", "content": "Reply with OK."}],
+            "max_completion_tokens": 64,
+        }, 30)
+        print("Groq chat: OK")
+    except GroqError as error:
+        print(f"Groq chat: {error}")
+        failed = True
+    try:
+        model, dimensions = verify_groq_embeddings()
+        print(f"Groq embeddings: {model}, {dimensions} dimensions")
+    except GroqError as error:
+        print(f"Groq embeddings: {error}")
+        failed = True
+    raise SystemExit(int(failed))
