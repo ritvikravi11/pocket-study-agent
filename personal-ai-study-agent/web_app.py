@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import streamlit as st
 
+from groq_api import GroqError, groq_configured, groq_mode, groq_model
 from local_model import CHAT_MODEL, LocalModelError, local_mode
 from openai_api import get_answer_text
 from pdf_study import PdfStudyError, answer_from_pdf, load_pdf, load_pdf_upload
@@ -98,7 +99,9 @@ def render_sidebar(workspace, database):
     study = workspace.study
     with st.sidebar:
         st.title("Study Agent")
-        st.caption("Local AI · PostgreSQL connected" if database else "Local AI · Browser session")
+        provider = "Groq cloud" if groq_mode() else "Local AI"
+        storage = "PostgreSQL connected" if database else "Browser session"
+        st.caption(f"{provider} · {storage}")
         if student := st.session_state.get("student"):
             st.text(student[1])
             if st.button("Sign out", width="stretch"):
@@ -139,7 +142,7 @@ def answer_question(study, question, mode, database):
     if mode == "Ask my PDF":
         if study.document is None:
             raise PdfStudyError("Load a PDF in the sidebar first.")
-        text, citations = answer_from_pdf(study.document, question, "", CHAT_MODEL)
+        text, citations = answer_from_pdf(study.document, question, "", groq_model() if groq_mode() else CHAT_MODEL)
         if text is None:
             return Message("assistant", "I could not find enough evidence in the PDF to answer that question."), None
         reply = Message("assistant", text, study.document.filename, citations)
@@ -149,12 +152,13 @@ def answer_question(study, question, mode, database):
     history = study.history + [{"role": "user", "content": question}]
     tools = []
     context = recall_study_memory(database, question)
-    response, _, _ = complete_turn(history, "", CHAT_MODEL, context, report_tool=tools.append)
+    model = groq_model() if groq_mode() else CHAT_MODEL
+    response, _, _ = complete_turn(history, "", model, context, report_tool=tools.append)
     text = get_answer_text(response)
     if response.get("status") != "completed":
-        raise LocalModelError("The local model could not finish this answer. Try a shorter question.")
+        raise LocalModelError("The model could not finish this answer. Try a shorter question.")
     if not text:
-        raise LocalModelError("The local model returned no answer. Try rephrasing your question.")
+        raise LocalModelError("The model returned no answer. Try rephrasing your question.")
     study.history = history
     return Message("assistant", text, tools=tools), ("chat", text)
 
@@ -175,8 +179,12 @@ def render_tutor(workspace, database):
         st.info("Ask a study question, or load a PDF to get an answer with page references.")
     for message in workspace.messages:
         render_message(message)
-    question = st.chat_input("Ask a study question", max_chars=2000, disabled=not local_mode())
-    if not local_mode():
+    cloud = groq_mode()
+    ready = local_mode() or (cloud and groq_configured())
+    question = st.chat_input("Ask a study question", max_chars=2000, disabled=not ready)
+    if cloud and not groq_configured():
+        st.warning("Set GROQ_API_KEY in the server environment to use Groq.")
+    elif not (local_mode() or cloud):
         st.warning(LOCAL_START)
     if question and question.strip():
         question = question.strip()
@@ -197,16 +205,17 @@ def render_quiz(workspace, database):
     study = workspace.study
     if study.document is None:
         st.info("Load a PDF to generate a quiz, or try the sample quiz below.")
+    ready = local_mode() or (groq_mode() and groq_configured())
     with st.form("make_quiz"):
         topic_col, count_col = st.columns([3, 1])
         topic = topic_col.text_input("Topic from your PDF", max_chars=80, placeholder="Primary keys")
         count = count_col.number_input("Questions", min_value=1, max_value=5, value=1)
-        generate = st.form_submit_button("Generate quiz", type="primary", disabled=not (study.document and local_mode()))
+        generate = st.form_submit_button("Generate quiz", type="primary", disabled=not (study.document and ready))
     if generate:
         topic = topic.strip()
         if topic:
             with st.spinner("Writing questions from your notes…"):
-                questions = generate_quiz(study.document, topic, count, "", CHAT_MODEL)
+                questions = generate_quiz(study.document, topic, count, "", groq_model() if groq_mode() else CHAT_MODEL)
             workspace.quiz = Quiz(topic, study.document.filename, questions)
         else:
             st.warning("Enter a topic from your PDF.")
@@ -446,7 +455,7 @@ def main():
         else:
             views = {"Tutor": render_tutor, "Quiz": render_quiz, "Study plan": render_planner, "Progress": render_progress}
             views[page](workspace, database)
-    except (PdfStudyError, PlannerError, StudyDatabaseError, LocalModelError) as error:
+    except (PdfStudyError, PlannerError, StudyDatabaseError, LocalModelError, GroqError) as error:
         st.error(str(error))
     except (URLError, TimeoutError):
         st.error("The local models could not complete this request. Check the launcher window and try a shorter request.")

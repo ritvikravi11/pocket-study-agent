@@ -1,5 +1,13 @@
 # Personal AI Study Agent
 
+## Cloud AI with Groq
+
+Set `GROQ_API_KEY` in the server environment and start the browser with `python -m streamlit run web_app.py`. Cloud mode defaults to Groq and uses `openai/gpt-oss-20b`. Set `GROQ_MODEL` to override the chat model when your workflow supports it.
+
+On the first PDF query for each upload in cloud mode, the app checks access to `nomic-embed-text-v1_5` and its vector size with a synthetic document and query. It sends PDF passages only after that check succeeds. If Groq cannot provide the embeddings, the app reports the error and local PDF mode is still available. To verify access directly, run `python -B -c "from groq_api import probe_groq_embeddings; print(probe_groq_embeddings())"`.
+
+Cloud tutoring sends your chat and relevant study context to Groq. PDF workflows also send extracted passages. For local mode, run `python run_local.py --web` as before. The local launcher omits cloud API keys from its child processes.
+
 ## Local release · Testing and deployment
 
 The app can run on Windows with the downloaded AI models and an existing PostgreSQL server. The optional Docker configuration starts its own PostgreSQL service and enables sign-in. Both routes use local model inference for the tutor, PDF answers, and quiz generation.
@@ -54,7 +62,7 @@ flowchart LR
     App --> Records["PostgreSQL records"]
 ```
 
-Python checks PDF types and sizes, verifies citations against extracted text, and caps the agent's tool calls. The terminal agent waits for approval before activating a draft. The Docker setup publishes the browser app to localhost and keeps the model and database services private. This package is for a local demonstration. Public hosting needs a hosting environment, HTTPS, and separate production access controls. Live web research uses the OpenAI provider; the bundled research demonstration works locally.
+Python checks PDF types and sizes, verifies citations against extracted text, and caps the agent's tool calls. The terminal agent waits for approval before activating a draft. The Docker setup publishes the browser app to localhost and keeps the model and database services private. This package is for a local demonstration. Public hosting needs a hosting environment, HTTPS, and separate production access controls. Live web research uses the Groq cloud provider; the bundled research demonstration works locally.
 
 ## Phase 9 · Browser interface
 
@@ -91,7 +99,7 @@ On later runs, use `.\.venv\Scripts\python.exe .\run_local.py`. The models answe
 /exit
 ```
 
-MiniLM turns the PDF passages and question into vectors for semantic search. Qwen routes the request and writes the answer from the retrieved passages. Python checks that the quoted text appears on the cited page. The current live web research feature uses OpenAI's web search tool. `/research-demo` works locally.
+MiniLM turns the PDF passages and question into vectors for semantic search. Qwen routes the request and writes the answer from the retrieved passages. Python checks that the quoted text appears on the cited page. The current live web research feature uses Groq's browser search tool. `/research-demo` works locally.
 
 ## Phase 8 · Connect the study workflows with LangGraph
 
@@ -101,11 +109,11 @@ Use `/agent` when you want to describe your task in normal language. LangGraph r
 
 Install the packages in Step 1, then start the tutor with `.\.venv\Scripts\python.exe .\study_agent.py`. At the `You:` prompt, enter `/agent-demo`. LangGraph uses the bundled DBMS practice papers to draft a five-day plan and displays the draft. Enter `y` to activate it or `n` to decline. Enter `/plan-show` to see the active plan.
 
-The demo runs in your terminal with the real graph and a fixed practice request. You can use it without an OpenAI key or a database connection.
+The demo runs in your terminal with the real graph and a fixed practice request. You can use it without an Groq key or a database connection.
 
 ### Let the router choose a workflow
 
-Set `OPENAI_API_KEY` using Step 5 and try the following commands. Replace the example exam date with your own.
+Set `GROQ_API_KEY` using Step 5 and try the following commands. Replace the example exam date with your own.
 
 ```text
 /load study_materials/sample_dbms.pdf
@@ -146,7 +154,7 @@ After installing the packages in Step 1, start the tutor with `.\.venv\Scripts\p
 
 ### Run a live search
 
-Set `OPENAI_API_KEY` using Step 5, then try these commands at the tutor’s `You:` prompt. Open the displayed links to check the web claims against their sources.
+Set `GROQ_API_KEY` using Step 5, then try these commands at the tutor’s `You:` prompt. Open the displayed links to check the web claims against their sources.
 
 ```text
 /research What is a primary key in SQL, and can it use several columns?
@@ -154,22 +162,22 @@ Set `OPENAI_API_KEY` using Step 5, then try these commands at the tutor’s `You
 /research-notes What is a primary key in SQL, and can it use several columns?
 ```
 
-`/research` sends the question to OpenAI’s web search tool. `/research-notes` runs a public search with the same question, then uses a separate request to compare the web answer with your PDF passages. The PDF excerpts go to OpenAI for retrieval and comparison. The public search request contains the question you type.
+`/research` sends the question to Groq’s web search tool. `/research-notes` runs a public search with the same question, then uses a separate request to compare the web answer with your PDF passages. The PDF excerpts go to Groq for retrieval and comparison. The public search request contains the question you type.
 
 ### How the research feature works
 
 | Step | What happens |
 |---|---|
-| Search | OpenAI’s web search tool finds public sources for the academic question. The request allows up to four tool calls. |
+| Search | Groq’s web search tool finds public sources for the academic question. |
 | Read the citations | The API sends citation annotations alongside the answer. Each annotation supplies a source URL and a location in the answer. Python puts the link beside that location and gives repeated sources the same number. |
 | Find note passages | The comparison command reuses the PDF search from Phase 4 to find relevant passages with page numbers. |
 | Compare | A separate model request reads the cited web answer and the selected PDF passages. Python checks the returned web reference numbers and verifies that each PDF quote appears in its passage before displaying it. |
 
-Look in `study_research.py` for these steps. If there are no usable web citations, the tutor asks for a more specific question. If the PDF has no relevant evidence, the tutor still shows the cited web answer. The demo uses bundled example data. Live research can use OpenAI API credits. [OpenAI web search and citations](https://developers.openai.com/api/docs/guides/tools-web-search)
+Look in `study_research.py` for these steps. If there are no usable web citations, the tutor asks for a more specific question. If the PDF has no relevant evidence, the tutor still shows the cited web answer. The demo uses bundled example data. Live research can use Groq API usage. [Groq browser search](https://console.groq.com/docs/tool-use/built-in-tools/browser-search)
 
 ## Build a study plan
 
-The planner turns your exam date, available minutes, and topic list into a revision schedule. It can use your previous-year questions (PYQs), quiz results, and saved study progress to decide what to put first. Planning runs in Python and does not require an OpenAI key.
+The planner turns your exam date, available minutes, and topic list into a revision schedule. It can use your previous-year questions (PYQs), quiz results, and saved study progress to decide what to put first. Planning runs in Python and does not require an Groq key.
 
 ### Try a five-day plan
 
@@ -214,13 +222,13 @@ The tutor can now generate multiple-choice and true-or-false questions from a PD
 
 ### Try the offline quiz first
 
-After installing the packages in Step 1, start the tutor with `.\.venv\Scripts\python.exe .\study_agent.py`. At the `You:` prompt, type `/quiz-demo`. The program asks three DBMS questions from the bundled practice PDF. Type the letter for your answer and press Enter. This works without an OpenAI API key.
+After installing the packages in Step 1, start the tutor with `.\.venv\Scripts\python.exe .\study_agent.py`. At the `You:` prompt, type `/quiz-demo`. The program asks three DBMS questions from the bundled practice PDF. Type the letter for your answer and press Enter. This works without an Groq API key.
 
 Try getting one question wrong on purpose. The tutor will show the right answer and the line from the PDF that supports it. At the end, check the score and the topics it suggests reviewing. Use `/cancel` at an answer prompt if you want to stop the quiz and return to the tutor.
 
 ### Generate a fresh quiz from a PDF
 
-Set `OPENAI_API_KEY` using Step 5. Then type these commands one at a time at the tutor’s `You:` prompt.
+Set `GROQ_API_KEY` using Step 5. Then type these commands one at a time at the tutor’s `You:` prompt.
 
 ```text
 /load study_materials/sample_dbms.pdf
@@ -241,7 +249,7 @@ If you use PostgreSQL, `/quiz-history` shows recent attempts and `/quiz-topics` 
 | Grade | Python compares the letter you chose with the answer key. For example, `A` is index 0, and `B` is index 1. |
 | Remember the attempt | PostgreSQL can save one row for the attempt and one result per answered question. |
 
-You can read the quote to check that it supports the explanation. The generated quiz sends the question topic and PDF excerpts to OpenAI. The bundled quiz is graded locally with its built-in answer key. [OpenAI structured output format](https://developers.openai.com/api/docs/guides/structured-outputs)
+You can read the quote to check that it supports the explanation. The generated quiz sends the question topic and PDF excerpts to Groq. The bundled quiz is graded locally with its built-in answer key. [Groq structured outputs](https://console.groq.com/docs/structured-outputs)
 
 ### Practice previous-year question analysis
 
@@ -344,7 +352,7 @@ $env:STUDY_DB_PASSWORD = [System.Net.NetworkCredential]::new("", $studyDbSecret)
 
 The first line tells Python which account, server, port, and database to use. The password is held in a separate environment variable for this PowerShell window. On the first run, Python reads `schema.sql` and creates the tables. Look for **Connected to PostgreSQL.**
 
-### 4. Try study memory without an OpenAI key
+### 4. Try study memory without an Groq key
 
 Enter these lines at the tutor’s `You:` prompt.
 
@@ -369,13 +377,13 @@ The preference keys are `answer style`, `examples`, `language`, and `study goal`
 
 ### 5. See memory in an AI answer
 
-For AI answers, set up an [OpenAI API key](https://platform.openai.com/api-keys) and check your [API credits](https://platform.openai.com/settings/organization/billing/overview). API billing is separate from ChatGPT Plus. [OpenAI billing explanation](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform)
+For cloud AI answers, create an API key in the [Groq Console](https://console.groq.com/keys) and set it in the shell where you launch the app.
 
 Exit the tutor with `/exit` first, then enter the following at the PowerShell prompt. Paste your API key into the hidden prompt. Keep both keys and passwords out of the code and this chat.
 
 ```powershell
-$studyKey = Read-Host "Paste your OpenAI API key" -AsSecureString
-$env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new("", $studyKey).Password
+$studyKey = Read-Host "Paste your Groq API key" -AsSecureString
+$env:GROQ_API_KEY = [System.Net.NetworkCredential]::new("", $studyKey).Password
 .\.venv\Scripts\python.exe .\study_agent.py
 ```
 
@@ -394,7 +402,7 @@ Replace `1` with the actual chat ID. The tutor uses fresh preferences and releva
 - **Short-term memory** is the current conversation. For example, the tutor uses the previous answer to understand “Give me an example.” Use `/sessions` and `/resume` to revisit a past conversation.
 - **Long-term memory** is the preferences and topic statuses you explicitly save. The app looks them up even in a fresh chat. Changing a status from `weak` to `completed` updates the same database row.
 
-For ordinary study questions, the selected records are included in the OpenAI request as context. The memory commands themselves work locally through PostgreSQL. Use them for study information you are comfortable sharing when you ask for an AI answer.
+For ordinary study questions, the selected records are included in the Groq request as context. The memory commands themselves work locally through PostgreSQL. Use them for study information you are comfortable sharing when you ask for an AI answer.
 
 ### What is stored
 
@@ -459,7 +467,7 @@ Look for `ON CONFLICT ... DO UPDATE` in the database file. This is called an **u
 | `/documents` | Lists the 20 most recently loaded PDFs recorded by PostgreSQL. |
 | `/load path.pdf` | Loads a text-based PDF from your computer. |
 | `/find third normal form` | Finds matching PDF passages locally. |
-| `/pdf What does third normal form address?` | Uses OpenAI embeddings and the tutor to answer from the current PDF. |
+| `/pdf What does third normal form address?` | Uses Groq embeddings and the tutor to answer from the current PDF. |
 | `/exit` | Closes the tutor. |
 
 Open a fresh PowerShell window and repeat the environment-variable setup if the tutor starts in session-only mode unexpectedly. If it cannot connect, first check that PostgreSQL is running and that the port and app password match Step 2.

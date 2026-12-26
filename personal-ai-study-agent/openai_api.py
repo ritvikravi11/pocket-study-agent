@@ -1,22 +1,13 @@
-import json
-from urllib.request import Request, urlopen
-
+from groq_api import GroqError, groq_mode, request_groq
 from local_model import local_mode, request_local
 
 
 def request_json(endpoint, payload, api_key, timeout=30):
     if local_mode():
         return request_local(endpoint, payload)
-    request = Request(
-        f"https://api.openai.com/v1/{endpoint}",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    request.add_unredirected_header("Authorization", f"Bearer {api_key}")
-
-    with urlopen(request, timeout=timeout) as reply:
-        return json.load(reply)
+    if groq_mode():
+        return request_groq(endpoint, payload, timeout)
+    raise GroqError("Set STUDY_AI_PROVIDER to groq or local.")
 
 
 def get_answer_text(response):

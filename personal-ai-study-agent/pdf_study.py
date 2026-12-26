@@ -4,11 +4,11 @@ import math
 from pathlib import Path
 import re
 
-from local_model import EMBEDDING_DIMENSIONS, local_mode
+from groq_api import GROQ_EMBEDDING_MODEL, groq_mode, probe_groq_embeddings
+from local_model import EMBEDDING_DIMENSIONS
 from openai_api import get_answer_text, request_json
 
 
-EMBEDDING_MODEL = "text-embedding-3-small"
 MAX_PDF_BYTES = 20 * 1024 * 1024
 MAX_PDF_PAGES = 200
 MAX_PASSAGES = 600
@@ -59,6 +59,8 @@ class Document:
     filename: str
     passages: list[Passage]
     vectors: list[list[float]] | None = None
+    vector_model: str | None = None
+    vector_dimensions: int | None = None
 
 
 def split_page(text):
@@ -160,11 +162,10 @@ def keyword_search(document, query):
     return [passage for _, passage in matches[:RESULT_LIMIT]]
 
 
-def embed(texts, api_key):
-    dimensions = EMBEDDING_DIMENSIONS if local_mode() else 256
+def embed(texts, api_key, model, dimensions, *, query=False):
     response = request_json(
         "embeddings",
-        {"model": EMBEDDING_MODEL, "input": texts, "dimensions": dimensions},
+        {"model": model, "input": texts, "dimensions": dimensions, "query": query},
         api_key,
     )
     try:
@@ -187,14 +188,21 @@ def embed(texts, api_key):
 
 
 def semantic_search(document, question, api_key):
-    if document.vectors is None:
+    cloud = groq_mode()
+    model = GROQ_EMBEDDING_MODEL if cloud else "all-minilm"
+    dimensions = document.vector_dimensions if document.vector_model == model else None
+    if document.vectors is None or dimensions is None:
+        # Confirm account access on synthetic text before sending document passages.
+        dimensions = probe_groq_embeddings() if cloud else EMBEDDING_DIMENSIONS
         vectors = []
         for start in range(0, len(document.passages), EMBEDDING_BATCH_SIZE):
             batch = document.passages[start:start + EMBEDDING_BATCH_SIZE]
-            vectors.extend(embed([passage.text for passage in batch], api_key))
+            vectors.extend(embed([passage.text for passage in batch], api_key, model, dimensions))
         document.vectors = vectors
+        document.vector_model = model
+        document.vector_dimensions = dimensions
 
-    query_vector = embed([question], api_key)[0]
+    query_vector = embed([question], api_key, model, dimensions, query=True)[0]
 
     def similarity(pair):
         _, vector = pair

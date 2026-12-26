@@ -98,7 +98,7 @@ def request_local(endpoint, payload):
 
     tools = payload.get("tools", [])
     if any(tool["type"] != "function" for tool in tools):
-        raise LocalModelError("Live web research requires the OpenAI provider. Use /research-demo in local mode.")
+        raise LocalModelError("Live web research requires Groq cloud mode. Use /research-demo in local mode.")
 
     request = {
         "model": CHAT_MODEL,

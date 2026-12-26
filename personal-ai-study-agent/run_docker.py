@@ -6,6 +6,8 @@ import secrets
 import subprocess
 import sys
 
+from run_local import local_child_environment
+
 
 PROJECT = Path(__file__).resolve().parent
 PASSWORD_FILE = PROJECT / ".study-deployment.json"
@@ -33,10 +35,11 @@ def main():
     actions = {"up": ["up", "--build", "--wait"], "down": ["down"], "logs": ["logs", "--tail", "60"],
                "check": ["config", "--quiet"]}
     try:
+        env = local_child_environment()
         if args.command == "up":
-            subprocess.run(["docker", "info", "--format", "{{.ServerVersion}}"], check=True)
-            subprocess.run([sys.executable, str(PROJECT / "run_local.py"), "--setup-only"], cwd=PROJECT, check=True)
-        env = {**os.environ, **deployment_passwords()}
+            subprocess.run(["docker", "info", "--format", "{{.ServerVersion}}"], env=env, check=True)
+            subprocess.run([sys.executable, str(PROJECT / "run_local.py"), "--setup-only"], cwd=PROJECT, env=env, check=True)
+        env.update(deployment_passwords())
         result = subprocess.run(command + actions[args.command], cwd=PROJECT, env=env, check=False)
         if args.command == "up" and result.returncode == 0:
             print("Open http://127.0.0.1:8501 to create your account.")

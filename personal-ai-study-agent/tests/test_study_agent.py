@@ -112,7 +112,7 @@ class ToolAndWorkflowTests(unittest.TestCase):
             {"type": "function_call", "name": "current_datetime", "arguments": "{}", "call_id": str(index)}
             for index in range(MAX_TOOL_CALLS + 1)
         ]}
-        with patch("study_agent.ask_openai", return_value=response), patch("study_agent.run_tool") as tool:
+        with patch("study_agent.ask_model", return_value=response), patch("study_agent.run_tool") as tool:
             result, _, _ = complete_turn([{"role": "user", "content": "What time is it?"}], "", "local")
         self.assertEqual(result["status"], "tool_limit")
         tool.assert_not_called()

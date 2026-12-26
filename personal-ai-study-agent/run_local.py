@@ -24,6 +24,13 @@ CHAT_FILE = RUNTIME / "models" / "qwen2.5-1.5b-instruct-q4_k_m.gguf"
 EMBEDDING_FILE = RUNTIME / "models" / "all-minilm.gguf"
 
 
+def local_child_environment():
+    env = os.environ.copy()
+    for name in ("OPENAI_API_KEY", "GROQ_API_KEY"):
+        env.pop(name, None)
+    return env
+
+
 def download(path, url, sha256):
     if path.is_file():
         with path.open("rb") as existing:
@@ -91,7 +98,7 @@ def start_server(stack, port, model, alias, options):
     process = subprocess.Popen(
         [str(SERVER), "--host", "127.0.0.1", "--port", str(port), "--model", str(model),
          "--alias", alias, "--n-gpu-layers", "0", "--parallel", "1", "--threads", "4", *options],
-        stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+        stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=local_child_environment(),
         creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
     )
     stack.callback(stop_server, process)
@@ -141,8 +148,7 @@ def main():
             ])
             wait_for_server(CHAT_URL, *chat_server)
             wait_for_server(EMBEDDING_URL, *embedding_server)
-            env = {**os.environ, "STUDY_AI_PROVIDER": "local"}
-            env.pop("OPENAI_API_KEY", None)
+            env = {**local_child_environment(), "STUDY_AI_PROVIDER": "local"}
             command = [sys.executable, str(PROJECT / "study_agent.py")]
             if args.web:
                 command = [
