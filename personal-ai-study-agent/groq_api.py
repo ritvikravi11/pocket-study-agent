@@ -1,16 +1,14 @@
-import json
 from math import isfinite
 import os
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, build_opener
 
-from local_model import LocalModelError, NoRedirect, chat_messages, chat_result
+from groq import APIConnectionError, APIStatusError, DefaultHttpxClient, Groq
+
+from local_model import LocalModelError, chat_messages, chat_result
 
 
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 GROQ_EMBEDDING_MODEL = "nomic-embed-text-v1_5"
 BASE_URL = "https://api.groq.com/openai/v1"
-GROQ_CONNECTION = build_opener(NoRedirect())
 
 
 class GroqError(Exception):
@@ -33,21 +31,27 @@ def post_groq(endpoint, payload, timeout):
     key = os.getenv("GROQ_API_KEY", "").strip()
     if not key:
         raise GroqError("Set GROQ_API_KEY in the server environment to use Groq.")
-    request = Request(
-        f"{BASE_URL}/{endpoint}", data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"}, method="POST",
-    )
-    request.add_unredirected_header("Authorization", f"Bearer {key}")
     try:
-        with GROQ_CONNECTION.open(request, timeout=timeout) as reply:
-            return json.load(reply)
-    except HTTPError as error:
-        error.close()
-        raise GroqError(f"Groq could not complete the request (HTTP {error.code}).") from None
-    except (URLError, TimeoutError):
+        with Groq(
+            api_key=key, base_url=BASE_URL, max_retries=0, timeout=timeout,
+            http_client=DefaultHttpxClient(follow_redirects=False, timeout=timeout),
+        ) as client:
+            reply = client.post(f"/{endpoint}", body=payload, cast_to=object)
+        if not isinstance(reply, dict):
+            raise GroqError("Groq returned an unreadable response.")
+        return reply
+    except APIStatusError as error:
+        status = error.status_code
+        if status == 403 and error.response.content[:128].strip().lower() == b"error code: 1010":
+            raise GroqError(
+                "Cloudflare blocked the connection to Groq (HTTP 403, error 1010). "
+                "Check with Groq support or the network administrator."
+            ) from None
+        if status == 401:
+            raise GroqError("Groq did not accept GROQ_API_KEY (HTTP 401). Check the key in this shell.") from None
+        raise GroqError(f"Groq could not complete the request (HTTP {status}).") from None
+    except APIConnectionError:
         raise GroqError("The Groq API could not be reached. Try again shortly.") from None
-    except (ValueError, UnicodeError):
-        raise GroqError("Groq returned an unreadable response.") from None
 
 
 def request_groq(endpoint, payload, timeout=30):

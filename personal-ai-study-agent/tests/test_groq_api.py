@@ -3,7 +3,8 @@ import json
 import os
 import unittest
 from unittest.mock import patch
-from urllib.error import HTTPError
+
+import httpx
 
 from groq_api import GroqError, probe_groq_embeddings
 from openai_api import get_answer_text, request_json
@@ -55,18 +56,33 @@ class GroqTests(unittest.TestCase):
         self.assertNotIn("tools", payload)
 
     def test_missing_key_prevents_network_request(self):
-        with patch("groq_api.GROQ_CONNECTION.open") as send:
+        with patch("groq_api.Groq") as client:
             with self.assertRaisesRegex(GroqError, "GROQ_API_KEY"):
                 request_json("responses", {"instructions": "Tutor", "input": "Hello", "max_output_tokens": 50}, "")
-        send.assert_not_called()
+        client.assert_not_called()
 
     def test_provider_error_does_not_echo_response_body(self):
+        def deny(request):
+            self.assertEqual(str(request.url), "https://api.groq.com/openai/v1/embeddings")
+            self.assertEqual(request.headers["Authorization"], "Bearer fixture-only")
+            return httpx.Response(403, json={"error": {"message": "Private provider details"}})
+
+        client = httpx.Client(transport=httpx.MockTransport(deny))
         with patch.dict(os.environ, {"GROQ_API_KEY": "fixture-only"}), patch(
-            "groq_api.GROQ_CONNECTION.open", side_effect=HTTPError("https://api.groq.com", 403, "private provider details", {}, None),
-        ) as send:
+            "groq_api.DefaultHttpxClient", return_value=client,
+        ):
             with self.assertRaisesRegex(GroqError, r"HTTP 403\)\.$"):
                 probe_groq_embeddings()
-        self.assertEqual(send.call_args.args[0].unredirected_hdrs["Authorization"], "Bearer fixture-only")
+
+    def test_cloudflare_denial_is_distinct_from_groq_permissions_errors(self):
+        client = httpx.Client(transport=httpx.MockTransport(
+            lambda _: httpx.Response(403, text="error code: 1010\n"),
+        ))
+        with patch.dict(os.environ, {"GROQ_API_KEY": "fixture-only"}), patch(
+            "groq_api.DefaultHttpxClient", return_value=client,
+        ):
+            with self.assertRaisesRegex(GroqError, "Cloudflare blocked .* error 1010"):
+                probe_groq_embeddings()
 
     def test_embedding_probe_validates_dimensions_and_uses_task_prefixes(self):
         response = {"data": [{"index": 1, "embedding": [1, 2]}, {"index": 0, "embedding": [2, 1]}]}
