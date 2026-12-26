@@ -55,26 +55,35 @@ def download(path, url, sha256):
             temporary.unlink(missing_ok=True)
 
 
-def setup():
-    if not SERVER.is_file():
-        archive = RUNTIME / "llama-b7793-bin-win-cpu-x64.zip"
+def runtime_files(runtime):
+    if runtime is None:
+        return SERVER, CHAT_FILE, EMBEDDING_FILE
+    return (runtime / "bin" / SERVER.name, runtime / "models" / CHAT_FILE.name,
+            runtime / "models" / EMBEDDING_FILE.name)
+
+
+def setup(runtime=None, *, hybrid=False):
+    server, chat, embedding = runtime_files(runtime)
+    if not server.is_file():
+        archive = (runtime or RUNTIME) / "llama-b7793-bin-win-cpu-x64.zip"
         download(
             archive,
             "https://github.com/ggml-org/llama.cpp/releases/download/b7793/" + archive.name,
             "8b2dc2964078f333727aadc21062ec657dce80dae0fdfb489fb799fa82a72678",
         )
         with ZipFile(archive) as package:
-            package.extractall(SERVER.parent)
+            package.extractall(server.parent)
         archive.unlink()
-    download(
-        CHAT_FILE,
-        "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/"
-        "91cad51170dc346986eccefdc2dd33a9da36ead9/" + CHAT_FILE.name,
-        "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
-    )
+    if not hybrid:
+        download(
+            chat,
+            "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/"
+            "91cad51170dc346986eccefdc2dd33a9da36ead9/" + chat.name,
+            "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+        )
     embedding_hash = "797b70c4edf85907fe0a49eb85811256f65fa0f7bf52166b147fd16be2be4662"
     download(
-        EMBEDDING_FILE,
+        embedding,
         f"https://registry.ollama.ai/v2/library/all-minilm/blobs/sha256:{embedding_hash}",
         embedding_hash,
     )
@@ -86,17 +95,18 @@ def stop_server(process):
         process.wait()
 
 
-def start_server(stack, port, model, alias, options):
+def start_server(stack, port, model, alias, options, *, runtime=None):
     with socket.socket() as probe:
         try:
             probe.bind(("127.0.0.1", port))
         except OSError as error:
             raise RuntimeError(f"Port {port} is already in use. Close the other local study session first.") from error
 
-    log_path = RUNTIME / f"{alias}.log"
+    log_path = (runtime or RUNTIME) / f"{alias}.log"
     log = stack.enter_context(log_path.open("wb"))
+    server, _, _ = runtime_files(runtime)
     process = subprocess.Popen(
-        [str(SERVER), "--host", "127.0.0.1", "--port", str(port), "--model", str(model),
+        [str(server), "--host", "127.0.0.1", "--port", str(port), "--model", str(model),
          "--alias", alias, "--n-gpu-layers", "0", "--parallel", "1", "--threads", "4", *options],
         stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=local_child_environment(),
         creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
@@ -122,6 +132,8 @@ def main():
     parser.add_argument("--setup", action="store_true", help="Download and verify the runtime and models first.")
     parser.add_argument("--setup-only", action="store_true", help="Download and verify the Windows runtime and models, then exit.")
     parser.add_argument("--web", action="store_true", help="Open the browser interface instead of the terminal tutor.")
+    parser.add_argument("--hybrid", action="store_true", help="Use Groq answers and local MiniLM PDF search.")
+    parser.add_argument("--runtime-dir", type=Path, help="Use an existing llama.cpp runtime and model directory.")
     parser.add_argument("--web-address", choices=["127.0.0.1", "0.0.0.0"], default="127.0.0.1",
                         help="Browser interface bind address. The Docker configuration publishes only to localhost.")
     args = parser.parse_args()
@@ -130,25 +142,35 @@ def main():
         parser.error("This launcher requires 64-bit Windows or Linux on an Intel or AMD processor.")
     if args.web_address != "127.0.0.1" and os.getenv("STUDY_REQUIRE_LOGIN") != "1":
         parser.error("Binding outside localhost requires sign-in mode.")
+    runtime = args.runtime_dir.expanduser().resolve() if args.runtime_dir is not None else None
+    key = os.getenv("GROQ_API_KEY", "").strip() if args.hybrid else ""
+    if args.hybrid and not args.setup_only and not key:
+        parser.error("Set GROQ_API_KEY in this shell before launching hybrid mode.")
     try:
         if args.setup or args.setup_only:
             if sys.platform != "win32":
                 parser.error("Use the bundled Docker configuration to set up the Linux runtime.")
-            setup()
+            setup(runtime, hybrid=args.hybrid)
         if args.setup_only:
             return 0
-        if not all(path.is_file() for path in (SERVER, CHAT_FILE, EMBEDDING_FILE)):
+        server, chat_file, embedding_file = runtime_files(runtime)
+        required = (server, embedding_file) if args.hybrid else (server, chat_file, embedding_file)
+        if not all(path.is_file() for path in required):
             parser.error("Local AI files are missing. Run this command again with --setup.")
 
-        print("Starting the local study models...", flush=True)
+        print("Starting local MiniLM for PDF search..." if args.hybrid else "Starting the local study models...", flush=True)
         with ExitStack() as stack:
-            chat_server = start_server(stack, CHAT_PORT, CHAT_FILE, CHAT_MODEL, ["--ctx-size", "8192", "--jinja"])
-            embedding_server = start_server(stack, EMBEDDING_PORT, EMBEDDING_FILE, "all-minilm", [
+            if not args.hybrid:
+                chat_server = start_server(stack, CHAT_PORT, chat_file, CHAT_MODEL, ["--ctx-size", "8192", "--jinja"], runtime=runtime)
+            embedding_server = start_server(stack, EMBEDDING_PORT, embedding_file, "all-minilm", [
                 "--embedding", "--pooling", "mean", "--ctx-size", "8192", "--batch-size", "8192", "--ubatch-size", "8192",
-            ])
-            wait_for_server(CHAT_URL, *chat_server)
+            ], runtime=runtime)
+            if not args.hybrid:
+                wait_for_server(CHAT_URL, *chat_server)
             wait_for_server(EMBEDDING_URL, *embedding_server)
             env = {**local_child_environment(), "STUDY_AI_PROVIDER": "local"}
+            if args.hybrid:
+                env.update(STUDY_AI_PROVIDER="hybrid", GROQ_API_KEY=key)
             command = [sys.executable, str(PROJECT / "study_agent.py")]
             if args.web:
                 command = [

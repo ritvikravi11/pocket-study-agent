@@ -10,7 +10,7 @@ from uuid import uuid4
 import streamlit as st
 
 from groq_api import GroqError, groq_configured, groq_mode, groq_model
-from local_model import CHAT_MODEL, LocalModelError, local_mode
+from local_model import CHAT_MODEL, LocalModelError, hybrid_mode, local_mode
 from openai_api import get_answer_text
 from pdf_study import PdfStudyError, answer_from_pdf, load_pdf, load_pdf_upload
 from pyq_analysis import analyze_papers, paper_coverage
@@ -100,6 +100,8 @@ def render_sidebar(workspace, database):
     with st.sidebar:
         st.title("Study Agent")
         provider = "Groq cloud" if groq_mode() else "Local AI"
+        if hybrid_mode():
+            provider = "Groq answers · Local PDF search"
         storage = "PostgreSQL connected" if database else "Browser session"
         st.caption(f"{provider} · {storage}")
         if student := st.session_state.get("student"):

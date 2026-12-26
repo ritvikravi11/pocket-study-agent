@@ -1,13 +1,13 @@
 from groq_api import GroqError, groq_mode, request_groq
-from local_model import local_mode, request_local
+from local_model import hybrid_mode, local_mode, request_local
 
 
 def request_json(endpoint, payload, api_key, timeout=30):
-    if local_mode():
+    if local_mode() or (hybrid_mode() and endpoint == "embeddings"):
         return request_local(endpoint, payload)
     if groq_mode():
         return request_groq(endpoint, payload, timeout)
-    raise GroqError("Set STUDY_AI_PROVIDER to groq or local.")
+    raise GroqError("Set STUDY_AI_PROVIDER to groq, hybrid, or local.")
 
 
 def get_answer_text(response):

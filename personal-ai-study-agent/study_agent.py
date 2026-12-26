@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 
 from groq_api import GroqError, groq_mode, groq_model
-from local_model import CHAT_MODEL, LocalModelError, local_mode
+from local_model import CHAT_MODEL, LocalModelError, hybrid_mode, local_mode
 from openai_api import get_answer_text, request_json
 from pdf_study import Document, PdfStudyError, answer_from_pdf, keyword_search, load_pdf
 from pyq_analysis import PyqReport, analyze_papers, print_evidence, print_report
@@ -473,8 +473,10 @@ def main():
         model = groq_model()
         if api_key:
             print(f"Groq AI mode ({model}).")
+            if hybrid_mode():
+                print("PDF search runs locally with MiniLM.")
     else:
-        print("Set STUDY_AI_PROVIDER to groq or local.")
+        print("Set STUDY_AI_PROVIDER to groq, hybrid, or local.")
         return 1
     database = None
     url = os.getenv("STUDY_DATABASE_URL", "").strip()

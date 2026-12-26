@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 from groq_api import GROQ_NOMIC_MODELS, groq_mode, verify_groq_embeddings
-from local_model import EMBEDDING_DIMENSIONS
+from local_model import EMBEDDING_DIMENSIONS, hybrid_mode
 from openai_api import get_answer_text, request_json
 
 
@@ -188,7 +188,7 @@ def embed(texts, api_key, model, dimensions, *, query=False):
 
 
 def semantic_search(document, question, api_key):
-    cloud = groq_mode()
+    cloud = groq_mode() and not hybrid_mode()
     models = GROQ_NOMIC_MODELS if cloud else ("all-minilm",)
     model = document.vector_model
     dimensions = document.vector_dimensions if model in models else None

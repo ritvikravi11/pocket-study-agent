@@ -27,6 +27,10 @@ def local_mode():
     return os.getenv("STUDY_AI_PROVIDER", "").strip().casefold() == "local"
 
 
+def hybrid_mode():
+    return os.getenv("STUDY_AI_PROVIDER", "").strip().casefold() == "hybrid"
+
+
 def post_json(url, payload):
     request = Request(
         url,

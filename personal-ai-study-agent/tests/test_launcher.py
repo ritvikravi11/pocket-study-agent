@@ -59,3 +59,27 @@ class LauncherEnvironmentTests(unittest.TestCase):
         for call in run.call_args_list:
             self.assert_cloud_keys_absent(call.kwargs["env"])
         self.assertEqual(run.call_args.kwargs["env"]["STUDY_DEPLOY_APP_PASSWORD"], secrets["STUDY_DEPLOY_APP_PASSWORD"])
+
+    def test_hybrid_launcher_starts_only_embeddings_and_passes_key_to_app(self):
+        with patch.object(sys, "argv", ["run_local.py", "--hybrid", "--web"]), patch(
+            "run_local.machine", return_value="AMD64",
+        ), patch("run_local.Path.is_file", return_value=True), patch(
+            "run_local.start_server", return_value=(Mock(), Path("fixture.log")),
+        ) as start, patch("run_local.wait_for_server") as wait, patch(
+            "run_local.subprocess.call", return_value=0,
+        ) as run:
+            self.assertEqual(run_local.main(), 0)
+        start.assert_called_once()
+        self.assertEqual(start.call_args.args[1:4], (run_local.EMBEDDING_PORT, run_local.EMBEDDING_FILE, "all-minilm"))
+        wait.assert_called_once()
+        self.assertEqual(wait.call_args.args[0], run_local.EMBEDDING_URL)
+        env = run.call_args.kwargs["env"]
+        self.assertEqual(env["STUDY_AI_PROVIDER"], "hybrid")
+        self.assertEqual(env["GROQ_API_KEY"], self.parent["GROQ_API_KEY"])
+        self.assertNotIn("OPENAI_API_KEY", env)
+
+    def test_hybrid_setup_downloads_only_minilm_when_runtime_exists(self):
+        with patch("run_local.Path.is_file", return_value=True), patch("run_local.download") as download:
+            run_local.setup(hybrid=True)
+        download.assert_called_once()
+        self.assertEqual(download.call_args.args[0], run_local.EMBEDDING_FILE)

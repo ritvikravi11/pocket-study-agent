@@ -4,6 +4,14 @@
 
 Set `GROQ_API_KEY` in the server environment and start the browser with `python -m streamlit run web_app.py`. Cloud mode defaults to Groq and uses `openai/gpt-oss-20b`. Set `GROQ_MODEL` to override the chat model when your workflow supports it.
 
+### Hybrid mode with local PDF search
+
+If Nomic embeddings are unavailable to your Groq project, run `python run_local.py --web --hybrid` in the PowerShell window with `GROQ_API_KEY` set. The launcher starts only the local MiniLM server and opens the app at [http://127.0.0.1:8501](http://127.0.0.1:8501). MiniLM creates and searches your PDF vectors on this computer. Groq generates the answer or quiz from the retrieved passages.
+
+Add `--setup` on Windows if the runtime and MiniLM file need to be downloaded. To reuse existing files in a different folder, pass `--runtime-dir "path to study-agent-local-runtime"`. Omit `--hybrid` to run the fully local version.
+
+### Fully cloud mode
+
 On the first PDF query for each upload in cloud mode, the app checks access to Nomic v1.5 and measures its vector size with synthetic text. If Groq returns 404 for `nomic-embed-text-v1_5`, it tries the `nomic-embed-text-v1.5` spelling from Groq's SDK example. The app sends PDF passages only after a spelling works, and it uses that same ID for future queries on the upload. If Groq cannot provide embeddings, local PDF mode is still available. Run `python -B -m groq_api` to check chat and embeddings separately without launching Streamlit.
 
 Cloud tutoring sends your chat and relevant study context to Groq. PDF workflows also send extracted passages. For local mode, run `python run_local.py --web` as before. The local launcher omits cloud API keys from its child processes.

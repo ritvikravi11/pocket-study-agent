@@ -8,7 +8,8 @@ import httpx
 
 from groq_api import GroqError, probe_groq_embeddings
 from openai_api import get_answer_text, request_json
-from pdf_study import Document, Passage, PdfStudyError, semantic_search
+from pdf_study import Document, Passage, PdfStudyError, answer_from_pdf, semantic_search
+from local_model import EMBEDDING_DIMENSIONS, EMBEDDING_URL
 from study_agent import complete_turn
 from study_research import ResearchError, research_web
 from study_workflow import choose_route
@@ -28,6 +29,30 @@ class GroqTests(unittest.TestCase):
         with patch.dict(os.environ, {"STUDY_AI_PROVIDER": "local"}), patch("openai_api.request_local") as local:
             request_json("embeddings", {"input": ["notes"]}, "")
         local.assert_called_once_with("embeddings", {"input": ["notes"]})
+
+    def test_hybrid_uses_local_vectors_and_sends_only_retrieved_passages_to_groq(self):
+        passages = [
+            Passage(1, 1, "A primary key identifies a row."),
+            *[Passage(number, number, f"Unrelated passage {number}") for number in range(2, 6)],
+        ]
+        document = Document("notes.pdf", passages, [[1, 0]] * 5, "nomic-embed-text-v1_5", 2)
+        axis = [1.0] + [0.0] * (EMBEDDING_DIMENSIONS - 1)
+        vectors = {"data": [{"index": index, "embedding": axis} for index in range(5)]}
+        query = {"data": [{"index": 0, "embedding": axis}]}
+        answer = {"has_evidence": True, "answer": passages[0].text,
+                  "citations": [{"passage_id": 1, "quote": passages[0].text}]}
+        with patch.dict(os.environ, {"STUDY_AI_PROVIDER": "hybrid"}), patch(
+            "local_model.post_json", side_effect=[vectors, query],
+        ) as local, patch("groq_api.post_groq", return_value=completion({"content": json.dumps(answer)})) as cloud:
+            self.assertEqual(answer_from_pdf(document, "What is a primary key?", "", "old"),
+                             (passages[0].text, [(1, passages[0].text)]))
+        self.assertEqual(document.vector_model, "all-minilm")
+        self.assertEqual(document.vector_dimensions, EMBEDDING_DIMENSIONS)
+        self.assertEqual(local.call_count, 2)
+        self.assertTrue(all(call.args[0] == EMBEDDING_URL + "/v1/embeddings" for call in local.call_args_list))
+        cloud.assert_called_once()
+        self.assertEqual(cloud.call_args.args[0], "chat/completions")
+        self.assertNotIn(passages[-1].text, repr(cloud.call_args))
 
     def test_chat_uses_groq_model_and_handles_null_tool_calls(self):
         with patch("groq_api.post_groq", return_value=completion({"content": "A row key.", "tool_calls": None})) as post:

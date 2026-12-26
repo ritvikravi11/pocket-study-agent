@@ -21,7 +21,7 @@ class GroqError(Exception):
 
 
 def groq_mode():
-    return (os.getenv("STUDY_AI_PROVIDER", "").strip().casefold() or "groq") == "groq"
+    return os.getenv("STUDY_AI_PROVIDER", "").strip().casefold() in {"", "groq", "hybrid"}
 
 
 def groq_model():
